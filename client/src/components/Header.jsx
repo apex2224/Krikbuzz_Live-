@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-function Header({ user, onLogin, onLogout, onNavigate }) {
+function Header({ user, onLogin, onLogout, onNavigate, activeNav }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
 
@@ -24,17 +24,31 @@ function Header({ user, onLogin, onLogout, onNavigate }) {
         .toUpperCase()
     : 'K'
 
+  const navigation = [
+    ['home', 'Home'],
+    ['live', 'Live'],
+    ['matches', 'Matches'],
+    ['leaderboard', 'Leaderboard'],
+  ]
+
   return (
     <header className="site-header">
       <button className="brand" type="button" onClick={() => onNavigate('home')}>
-        KRIK<span>BUZZ</span>
+        <span className="brand-k">KRIK</span>
+        <span className="brand-buzz">BUZZ</span>
       </button>
 
       <nav className="desktop-nav" aria-label="Main navigation">
-        <button type="button" onClick={() => onNavigate('home')}>Home</button>
-        <button type="button" onClick={() => onNavigate('match-centre')}>Live</button>
-        <button type="button" onClick={() => onNavigate('match-centre')}>Matches</button>
-        <button type="button" onClick={() => onNavigate('match-centre')}>Leaderboard</button>
+        {navigation.map(([target, label]) => (
+          <button
+            type="button"
+            key={target}
+            className={activeNav === target ? 'active' : ''}
+            onClick={() => onNavigate(target)}
+          >
+            {label}
+          </button>
+        ))}
       </nav>
 
       {user ? (
@@ -70,6 +84,19 @@ function Header({ user, onLogin, onLogout, onNavigate }) {
           Login / Sign up
         </button>
       )}
+
+      <nav className="mobile-nav" aria-label="Mobile main navigation">
+        {navigation.map(([target, label]) => (
+          <button
+            type="button"
+            key={target}
+            className={activeNav === target ? 'active' : ''}
+            onClick={() => onNavigate(target)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
     </header>
   )
 }

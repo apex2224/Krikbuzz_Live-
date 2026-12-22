@@ -28,3 +28,22 @@ export async function apiFetch(path, options = {}) {
 
   return data
 }
+
+export function getMatch(matchId) {
+  return apiFetch(`/matches/${matchId}`)
+}
+
+export function getMatches() {
+  return apiFetch('/matches')
+}
+
+export function submitPrediction(matchId, prediction) {
+  return apiFetch(`/matches/${matchId}/predictions`, {
+    method: 'POST',
+    body: JSON.stringify(prediction),
+  })
+}
+
+export function getLeaderboard(matchId) {
+  return apiFetch(`/matches/${matchId}/leaderboard`)
+}

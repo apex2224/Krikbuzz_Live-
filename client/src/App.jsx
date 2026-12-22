@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Header from './components/Header.jsx'
 import AuthModal from './components/AuthModal.jsx'
 import Home from './components/Home.jsx'
+import MatchCentre from './components/MatchCentre.jsx'
 import './styles.css'
 
 // Restore a saved profile without breaking the app if storage is invalid.
@@ -17,6 +18,8 @@ function App() {
   const [authOpen, setAuthOpen] = useState(false)
   const [user, setUser] = useState(getSavedUser)
   const [page, setPage] = useState('home')
+  const [selectedMatchId, setSelectedMatchId] = useState(1)
+  const [activeNav, setActiveNav] = useState('home')
 
   function handleAuth(nextUser) {
     setUser(nextUser)
@@ -29,9 +32,30 @@ function App() {
     setUser(null)
   }
 
-  function handleNavigate(nextPage) {
-    setPage(nextPage)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  function handleNavigate(target, matchId) {
+    if (matchId) setSelectedMatchId(matchId)
+
+    if (target === 'home' || target === 'matches') {
+      setPage('home')
+      setActiveNav(target)
+      window.setTimeout(() => {
+        if (target === 'matches') {
+          document.getElementById('matches')?.scrollIntoView({ behavior: 'smooth' })
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }
+      }, 0)
+      return
+    }
+
+    setPage('match-centre')
+    setActiveNav(target === 'match-centre' ? 'live' : target)
+    window.setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      if (target === 'leaderboard') {
+        document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth' })
+      }
+    }, 0)
   }
 
   return (
@@ -41,18 +65,19 @@ function App() {
         onLogin={() => setAuthOpen(true)}
         onLogout={handleLogout}
         onNavigate={handleNavigate}
+        activeNav={activeNav}
       />
 
       {page === 'home' ? (
-        <Home onWatchLive={() => handleNavigate('match-centre')} />
+        <Home onWatchLive={(matchId) => handleNavigate('match-centre', matchId)} />
+      ) : page === 'match-centre' ? (
+        <MatchCentre
+          key={selectedMatchId}
+          matchId={selectedMatchId}
+          onBack={() => handleNavigate('matches')}
+        />
       ) : (
-        <main className="placeholder-page">
-          <p className="eyebrow">KRIKBUZZ LIVE</p>
-          <h1>Match centre coming</h1>
-          <button className="primary-button" type="button" onClick={() => handleNavigate('home')}>
-            Back to home
-          </button>
-        </main>
+        null
       )}
 
       {authOpen && (

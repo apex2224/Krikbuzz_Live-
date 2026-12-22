@@ -1,56 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { gsap } from 'gsap'
-
-const MATCHES = [
-  {
-    id: 1,
-    status: 'Live',
-    teams: 'IND vs AUS',
-    score: 'IND 182/4',
-    detail: '18.2 overs',
-    venue: 'Wankhede Stadium, Mumbai',
-  },
-  {
-    id: 2,
-    status: 'Live',
-    teams: 'IND vs PAK',
-    score: 'PAK 146/6',
-    detail: '16.4 overs',
-    venue: 'Narendra Modi Stadium, Ahmedabad',
-  },
-  {
-    id: 3,
-    status: 'Live',
-    teams: 'ENG vs NZ',
-    score: 'ENG 201/3',
-    detail: '19.1 overs',
-    venue: 'Edgbaston, Birmingham',
-  },
-  {
-    id: 4,
-    status: 'Upcoming',
-    teams: 'SA vs SL',
-    score: 'Starts 7:30 PM',
-    detail: 'T20 International',
-    venue: 'Newlands, Cape Town',
-  },
-  {
-    id: 5,
-    status: 'Upcoming',
-    teams: 'WI vs BAN',
-    score: 'Starts 9:00 PM',
-    detail: 'T20 International',
-    venue: 'Kensington Oval, Bridgetown',
-  },
-  {
-    id: 6,
-    status: 'Results',
-    teams: 'AFG vs NED',
-    score: 'AFG won by 28 runs',
-    detail: 'Final score: 224/6',
-    venue: 'Sharjah Cricket Stadium',
-  },
-]
+import { getMatches } from '../api.js'
 
 const stadiumImages = [
   'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&w=900&q=80',
@@ -60,33 +10,57 @@ const stadiumImages = [
 
 function Home({ onWatchLive }) {
   const [filter, setFilter] = useState('All')
-  const [runs, setRuns] = useState(182)
-  const [balls, setBalls] = useState(110)
-  const [wickets, setWickets] = useState(4)
   const [scoreEvent, setScoreEvent] = useState(null)
+  const [matches, setMatches] = useState([])
+  const [matchError, setMatchError] = useState('')
+  const [matchesLoading, setMatchesLoading] = useState(true)
   const heroCardRef = useRef(null)
   const scoreRef = useRef(null)
   const matchGridRef = useRef(null)
+  const previousScoreRef = useRef(null)
 
-  // Demo score updates locally until the live API is connected.
   useEffect(() => {
-    const timer = setInterval(() => {
-      const events = [
-        { type: 'dot', runs: 0, wickets: 0 },
-        { type: 'single', runs: 1, wickets: 0 },
-        { type: 'four', runs: 4, wickets: 0 },
-        { type: 'six', runs: 6, wickets: 0 },
-        { type: 'wicket', runs: 0, wickets: 1 },
-      ]
-      const event = events[Math.floor(Math.random() * events.length)]
+    let active = true
 
-      setRuns((current) => current + event.runs)
-      setBalls((current) => current + 1)
-      setWickets((current) => Math.max(0, current - event.wickets))
-      setScoreEvent({ type: event.type, id: Date.now() })
-    }, 3000)
+    function loadMatches() {
+      getMatches()
+        .then((data) => {
+          if (!active) return
+          const nextMatches = data.matches
+          setMatches(nextMatches)
+          setMatchesLoading(false)
 
-    return () => clearInterval(timer)
+          const nextScore = nextMatches.find(
+            (match) => match.status === 'live',
+          )?.scoreboard
+          const previousScore = previousScoreRef.current
+          if (nextScore && previousScore) {
+            const runDelta = nextScore.runs - previousScore.runs
+            const wicketDelta = nextScore.wickets - previousScore.wickets
+            if (wicketDelta > 0) {
+              setScoreEvent({ type: 'wicket', id: Date.now() })
+            } else if (runDelta >= 6) {
+              setScoreEvent({ type: 'six', id: Date.now() })
+            } else if (runDelta >= 4) {
+              setScoreEvent({ type: 'four', id: Date.now() })
+            }
+          }
+          previousScoreRef.current = nextScore
+        })
+        .catch((requestError) => {
+          if (active) {
+            setMatchError(requestError.message)
+            setMatchesLoading(false)
+          }
+        })
+    }
+
+    loadMatches()
+    const timer = window.setInterval(loadMatches, 3000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
   }, [])
 
   useLayoutEffect(() => {
@@ -125,9 +99,17 @@ function Home({ onWatchLive }) {
   }, [scoreEvent])
 
   const visibleMatches = useMemo(() => {
-    if (filter === 'All') return MATCHES
-    return MATCHES.filter((match) => match.status === filter)
-  }, [filter])
+    if (filter === 'All') return matches
+    return matches.filter(
+      (match) => match.status.toLowerCase() === filter.toLowerCase(),
+    )
+  }, [filter, matches])
+
+  const heroMatch = useMemo(
+    () => matches.find((match) => match.status === 'live'),
+    [matches],
+  )
+  const heroScoreboard = heroMatch?.scoreboard
 
   useLayoutEffect(() => {
     const context = gsap.context(() => {
@@ -156,7 +138,12 @@ function Home({ onWatchLive }) {
           <p className="hero-subline">
             Every ball. Every roar. Every moment — live and in your hands.
           </p>
-          <button className="primary-button" type="button" onClick={onWatchLive}>
+          <button
+            className="primary-button"
+            type="button"
+            disabled={!heroMatch || heroMatch.status !== 'live'}
+            onClick={() => onWatchLive(heroMatch.id)}
+          >
             Watch Live Match
           </button>
         </div>
@@ -164,18 +151,27 @@ function Home({ onWatchLive }) {
         <article className="live-score-card" ref={heroCardRef}>
           <div className="live-card-top">
             <span className="live-pill">LIVE</span>
-            <span>1st ODI · 18.2 overs</span>
+            <span>
+              {matchesLoading
+                ? 'Loading'
+                : matchError
+                  ? 'Unavailable'
+                  : heroMatch?.status || 'No live match'}
+              {heroScoreboard ? ` · ${heroScoreboard.overs} overs` : ''}
+            </span>
           </div>
           <div className="team-row">
-            <strong>IND</strong>
+            <strong>{heroMatch?.battingTeam || '—'}</strong>
             <span>VS</span>
-            <strong>AUS</strong>
+            <strong>{heroMatch?.bowlingTeam || '—'}</strong>
           </div>
           <div className="score-row">
-            <strong ref={scoreRef}>{runs}/{wickets}</strong>
-            <span>{balls} balls</span>
+            <strong ref={scoreRef}>
+              {heroScoreboard?.runs || 0}/{heroScoreboard?.wickets || 0}
+            </strong>
+            <span>{heroScoreboard?.overs || '0.0'} overs</span>
           </div>
-          <p>Wankhede Stadium, Mumbai</p>
+          <p>{heroMatch?.venue || 'Venue unavailable'}</p>
         </article>
       </section>
 
@@ -200,8 +196,25 @@ function Home({ onWatchLive }) {
         </div>
 
         <div className="match-grid" ref={matchGridRef}>
+          {matchesLoading && <p className="match-state">Loading matches...</p>}
+          {!matchesLoading && matchError && <p className="match-state" role="alert">{matchError}</p>}
+          {!matchesLoading && !matchError && visibleMatches.length === 0 && (
+            <p className="match-state">No matches available.</p>
+          )}
           {visibleMatches.map((match, index) => (
-            <article className="match-card" key={match.id}>
+            <article
+              className="match-card"
+              key={match.id}
+              role="button"
+              tabIndex="0"
+              onClick={() => onWatchLive(match.id)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onWatchLive(match.id)
+                }
+              }}
+            >
               <div
                 className="stadium-strip"
                 style={{ backgroundImage: `url(${stadiumImages[index % stadiumImages.length]})` }}
@@ -211,9 +224,15 @@ function Home({ onWatchLive }) {
                 </span>
               </div>
               <div className="match-card-body">
-                <h3>{match.teams}</h3>
-                <strong>{match.score}</strong>
-                <span>{match.detail}</span>
+                <h3>{match.name}</h3>
+                {match.status === 'live' ? (
+                  <>
+                    <strong>{match.scoreboard.runs}/{match.scoreboard.wickets}</strong>
+                    <span>{match.scoreboard.overs} overs</span>
+                  </>
+                ) : (
+                  <strong>{match.status === 'upcoming' ? 'Upcoming' : 'Result'}</strong>
+                )}
                 <p>{match.venue}</p>
               </div>
             </article>
@@ -260,7 +279,8 @@ function Home({ onWatchLive }) {
 
       <footer>
         <button className="brand footer-brand" type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          KRIK<span>BUZZ</span>
+          <span className="brand-k">KRIK</span>
+          <span className="brand-buzz">BUZZ</span>
         </button>
         <p>Cricket, live for every fan.</p>
         <small>© 2026 Krikbuzz Live</small>
@@ -268,10 +288,10 @@ function Home({ onWatchLive }) {
 
       <nav className="bottom-nav" aria-label="Mobile navigation">
         <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Home</button>
-        <button type="button" onClick={onWatchLive}>Live</button>
-        <button type="button" onClick={onWatchLive}>Predict</button>
-        <button type="button" onClick={onWatchLive}>Chat</button>
-        <button type="button" onClick={onWatchLive}>Ask</button>
+        <button type="button" onClick={() => onWatchLive(1)}>Live</button>
+        <button type="button" onClick={() => onWatchLive(1)}>Predict</button>
+        <button type="button" onClick={() => onWatchLive(1)}>Chat</button>
+        <button type="button" onClick={() => onWatchLive(1)}>Ask</button>
       </nav>
     </main>
   )
