@@ -100,8 +100,9 @@ function Home({ onWatchLive }) {
 
   const visibleMatches = useMemo(() => {
     if (filter === 'All') return matches
+    const normalizedFilter = filter === 'Results' ? 'result' : filter.toLowerCase()
     return matches.filter(
-      (match) => match.status.toLowerCase() === filter.toLowerCase(),
+      (match) => match.status.toLowerCase() === normalizedFilter,
     )
   }, [filter, matches])
 

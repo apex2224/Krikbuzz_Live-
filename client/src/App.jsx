@@ -44,7 +44,7 @@ function App() {
         } else {
           window.scrollTo({ top: 0, behavior: 'smooth' })
         }
-      }, 0)
+      }, 100)
       return
     }
 
@@ -55,7 +55,7 @@ function App() {
       if (target === 'leaderboard') {
         document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth' })
       }
-    }, 0)
+    }, 100)
   }
 
   return (

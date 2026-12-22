@@ -13,13 +13,15 @@ function mergeBalls(current, incoming) {
   return [...bySequence.values()].sort((a, b) => a.seq - b.seq)
 }
 
-export function useMatchSocket(matchId) {
+export function useMatchSocket(matchId, enabled = true) {
   const [ballState, setBallState] = useState({ matchId, balls: [] })
   const [status, setStatus] = useState('connecting')
   const lastSequenceRef = useRef(storedSequence(matchId))
   const reconnectTimerRef = useRef(null)
 
   useEffect(() => {
+    if (!enabled) return undefined
+
     let disposed = false
     let socket
     lastSequenceRef.current = storedSequence(matchId)
@@ -73,7 +75,7 @@ export function useMatchSocket(matchId) {
       if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current)
       socket?.close()
     }
-  }, [matchId])
+  }, [matchId, enabled])
 
   return {
     balls: ballState.matchId === matchId ? ballState.balls : [],

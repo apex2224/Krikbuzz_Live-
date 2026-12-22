@@ -71,7 +71,10 @@ function MatchCentre({ matchId, onBack }) {
   const [newBall, setNewBall] = useState(false)
   const feedRef = useRef(null)
   const nearBottomRef = useRef(true)
-  const { balls: socketBalls, status } = useMatchSocket(matchId)
+  const { balls: socketBalls, status } = useMatchSocket(
+    matchId,
+    matchData?.match.status === 'live',
+  )
   const balls = useMemo(() => {
     const bySequence = new Map(
       (matchData?.balls || []).map((ball) => [ball.seq, ball]),
