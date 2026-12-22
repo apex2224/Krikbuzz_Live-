@@ -195,6 +195,7 @@ button { cursor: pointer; }
   font-family: Impact, Arial Black, sans-serif;
   font-size: 34px;
   color: var(--red);
+  transform-origin: center;
 }
 .score-row span { color: #aaa; font-size: 12px; }
 .live-score-card p { margin: 12px 0 0; color: #aaa; font-size: 12px; }

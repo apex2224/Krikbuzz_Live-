@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { gsap } from 'gsap'
 
 const MATCHES = [
   {
@@ -61,21 +62,89 @@ function Home({ onWatchLive }) {
   const [filter, setFilter] = useState('All')
   const [runs, setRuns] = useState(182)
   const [balls, setBalls] = useState(110)
+  const [wickets, setWickets] = useState(4)
+  const [scoreEvent, setScoreEvent] = useState(null)
+  const heroCardRef = useRef(null)
+  const scoreRef = useRef(null)
+  const matchGridRef = useRef(null)
 
   // Demo score updates locally until the live API is connected.
   useEffect(() => {
     const timer = setInterval(() => {
-      setRuns((current) => current + (Math.random() > 0.35 ? 1 : 0))
+      const events = [
+        { type: 'dot', runs: 0, wickets: 0 },
+        { type: 'single', runs: 1, wickets: 0 },
+        { type: 'four', runs: 4, wickets: 0 },
+        { type: 'six', runs: 6, wickets: 0 },
+        { type: 'wicket', runs: 0, wickets: 1 },
+      ]
+      const event = events[Math.floor(Math.random() * events.length)]
+
+      setRuns((current) => current + event.runs)
       setBalls((current) => current + 1)
-    }, 2500)
+      setWickets((current) => Math.max(0, current - event.wickets))
+      setScoreEvent({ type: event.type, id: Date.now() })
+    }, 3000)
 
     return () => clearInterval(timer)
   }, [])
+
+  useLayoutEffect(() => {
+    const context = gsap.context(() => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+      gsap.from(heroCardRef.current, {
+        opacity: 0,
+        y: 18,
+        duration: 0.26,
+        ease: 'power2.out',
+        clearProps: 'opacity,transform',
+      })
+    }, heroCardRef)
+
+    return () => context.revert()
+  }, [])
+
+  useEffect(() => {
+    if (!scoreEvent || !['four', 'six', 'wicket'].includes(scoreEvent.type)) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const animation = gsap.fromTo(
+      scoreRef.current,
+      { scale: 0.88, y: -2 },
+      {
+        scale: 1,
+        y: 0,
+        duration: 0.22,
+        ease: 'back.out(1.7)',
+        clearProps: 'transform',
+      },
+    )
+
+    return () => animation.kill()
+  }, [scoreEvent])
 
   const visibleMatches = useMemo(() => {
     if (filter === 'All') return MATCHES
     return MATCHES.filter((match) => match.status === filter)
   }, [filter])
+
+  useLayoutEffect(() => {
+    const context = gsap.context(() => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+      gsap.from(matchGridRef.current?.querySelectorAll('.match-card') || [], {
+        opacity: 0,
+        y: 12,
+        duration: 0.18,
+        stagger: 0.02,
+        ease: 'power2.out',
+        clearProps: 'opacity,transform',
+      })
+    }, matchGridRef)
+
+    return () => context.revert()
+  }, [visibleMatches])
 
   return (
     <main>
@@ -92,7 +161,7 @@ function Home({ onWatchLive }) {
           </button>
         </div>
 
-        <article className="live-score-card">
+        <article className="live-score-card" ref={heroCardRef}>
           <div className="live-card-top">
             <span className="live-pill">LIVE</span>
             <span>1st ODI · 18.2 overs</span>
@@ -103,7 +172,7 @@ function Home({ onWatchLive }) {
             <strong>AUS</strong>
           </div>
           <div className="score-row">
-            <strong>{runs}/{4}</strong>
+            <strong ref={scoreRef}>{runs}/{wickets}</strong>
             <span>{balls} balls</span>
           </div>
           <p>Wankhede Stadium, Mumbai</p>
@@ -130,7 +199,7 @@ function Home({ onWatchLive }) {
           </div>
         </div>
 
-        <div className="match-grid">
+        <div className="match-grid" ref={matchGridRef}>
           {visibleMatches.map((match, index) => (
             <article className="match-card" key={match.id}>
               <div
