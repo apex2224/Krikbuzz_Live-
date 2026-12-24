@@ -1,5 +1,5 @@
 import { getUserFromRequest } from './auth.js'
-import { getMatchState } from './score.js'
+import { getMatchState, resolveMatchId } from './score.js'
 
 const BUCKETS = ['0-5', '6-10', '11+']
 
@@ -42,22 +42,21 @@ export function registerPredictionRoutes(app, db) {
     const user = getUserFromRequest(req)
     if (!user) return res.status(401).json({ error: 'Login required' })
 
-    const matchId = Number(req.params.id)
+    const matchId = resolveMatchId(db, req.params.id)
     const { innings, over, bucket } = req.body || {}
     if (!BUCKETS.includes(bucket) || !Number.isInteger(innings) || !Number.isInteger(over)) {
       return res.status(400).json({ error: 'Invalid prediction' })
     }
 
-    const state = getMatchState(db, matchId)
+    const state = matchId ? getMatchState(db, matchId) : null
     if (!state) return res.status(404).json({ error: 'Match not found' })
-    if (innings !== state.scoreboard.innings || over !== state.scoreboard.overNumber) {
-      return res.status(400).json({ error: 'Prediction is for a different over' })
-    }
-    if (
-      Date.now() >= state.match.over_starts_at
-      || Date.now() >= state.scoreboard.predictionClosesAt
-    ) {
-      return res.status(409).json({ error: 'Prediction window is closed' })
+    // Predict before the over starts: the next over, or the current over
+    // only if no legal ball has been bowled in it yet.
+    const ballsInCurrentOver = Number(state.scoreboard.overs.split('.')[1]) || 0
+    const isNextOver = over === state.scoreboard.overNumber + 1
+    const isUnstartedCurrent = over === state.scoreboard.overNumber && ballsInCurrentOver === 0
+    if (innings !== state.scoreboard.innings || (!isNextOver && !isUnstartedCurrent)) {
+      return res.status(409).json({ error: 'Prediction locked: that over has already started' })
     }
 
     try {

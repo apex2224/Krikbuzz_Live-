@@ -2,6 +2,13 @@ import { WebSocketServer } from 'ws'
 
 const clientsByMatch = new Map()
 
+export function broadcastChat(matchId, payload) {
+  const message = JSON.stringify(payload)
+  for (const socket of clientsByMatch.get(matchId) || []) {
+    if (socket.readyState === 1) socket.send(message)
+  }
+}
+
 function addClient(matchId, socket) {
   if (!clientsByMatch.has(matchId)) clientsByMatch.set(matchId, new Set())
   clientsByMatch.get(matchId).add(socket)
@@ -28,8 +35,13 @@ export function setupWebSocket(server, db) {
       return
     }
 
-    const matchId = Number(url.searchParams.get('matchId'))
+    const rawMatchId = url.searchParams.get('matchId')
+    const matchId = String(rawMatchId).toLowerCase() === 'demo' ? 1 : Number(rawMatchId)
     if (!Number.isInteger(matchId) || matchId < 1) {
+      socket.destroy()
+      return
+    }
+    if (!db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId)) {
       socket.destroy()
       return
     }
@@ -47,7 +59,7 @@ export function setupWebSocket(server, db) {
 
     const missed = db.prepare(`
       SELECT seq, innings, over, ball, runs, wicket, batter, bowler,
-             description, legal, created_at
+             description, commentary, legal, created_at
       FROM balls
       WHERE match_id = ? AND seq > ?
       ORDER BY seq ASC

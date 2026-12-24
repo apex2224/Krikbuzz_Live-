@@ -1,10 +1,18 @@
+export function resolveMatchId(db, idParam) {
+  if (String(idParam).toLowerCase() === 'demo') return 1
+  const id = Number(idParam)
+  if (!Number.isInteger(id) || id < 1) return null
+  const row = db.prepare('SELECT id FROM matches WHERE id = ?').get(id)
+  return row ? id : null
+}
+
 export function getMatchState(db, matchId) {
   const match = db.prepare('SELECT * FROM matches WHERE id = ?').get(matchId)
   if (!match) return null
 
   const balls = db.prepare(`
-    SELECT * FROM balls WHERE match_id = ? ORDER BY seq ASC
-  `).all(matchId)
+    SELECT * FROM balls WHERE match_id = ? AND innings = ? ORDER BY seq ASC
+  `).all(matchId, match.innings)
 
   let runs = 0
   let wickets = 0
@@ -60,12 +68,12 @@ export function getMatchState(db, matchId) {
   }
 }
 
-export function getBalls(db, matchId) {
+export function getBalls(db, matchId, since = 0) {
   return db.prepare(`
     SELECT seq, innings, over, ball, runs, wicket, batter, bowler,
-           description, legal, created_at
+           description, commentary, legal, created_at
     FROM balls
-    WHERE match_id = ?
+    WHERE match_id = ? AND seq > ?
     ORDER BY seq ASC
-  `).all(matchId)
+  `).all(matchId, Math.max(0, Number(since) || 0))
 }

@@ -2,7 +2,7 @@ import Database from 'better-sqlite3'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-export function createDb(dbPath = 'server/data/krikbuzz.db') {
+export function createDb(dbPath = process.env.DB_PATH || 'server/data/krikbuzz.db') {
   mkdirSync(dirname(dbPath), { recursive: true })
   const db = new Database(dbPath)
   db.pragma('journal_mode = WAL')
@@ -14,6 +14,7 @@ export function createDb(dbPath = 'server/data/krikbuzz.db') {
       name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'fan',
       created_at INTEGER NOT NULL
     );
 
@@ -62,6 +63,16 @@ export function createDb(dbPath = 'server/data/krikbuzz.db') {
       FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS chat (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      match_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      text TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY(match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS balls_match_seq ON balls(match_id, seq);
     CREATE INDEX IF NOT EXISTS predictions_match_over ON predictions(match_id, over);
   `)
@@ -74,7 +85,18 @@ export function createDb(dbPath = 'server/data/krikbuzz.db') {
     db.prepare("ALTER TABLE balls ADD COLUMN bowler TEXT NOT NULL DEFAULT ''").run()
   }
 
+  const userColumns = db.prepare('PRAGMA table_info(users)').all()
+  if (!userColumns.some((c) => c.name === 'role')) {
+    db.prepare("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'fan'").run()
+  }
+  if (!ballColumns.some((c) => c.name === 'commentary')) {
+    db.prepare("ALTER TABLE balls ADD COLUMN commentary TEXT NOT NULL DEFAULT ''").run()
+  }
+
   const matchColumns = db.prepare('PRAGMA table_info(matches)').all()
+  if (!matchColumns.some((column) => column.name === 'last_seq')) {
+    db.prepare('ALTER TABLE matches ADD COLUMN last_seq INTEGER NOT NULL DEFAULT 0').run()
+  }
   if (!matchColumns.some((column) => column.name === 'over_starts_at')) {
     db.prepare('ALTER TABLE matches ADD COLUMN over_starts_at INTEGER').run()
   }

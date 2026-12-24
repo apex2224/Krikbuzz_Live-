@@ -1,5 +1,6 @@
-import { getUserFromRequest } from './auth.js'
-import { getBalls, getMatchState } from './score.js'
+import { getUserFromRequest, requireAdmin } from './auth.js'
+import { getBalls, getMatchState, resolveMatchId } from './score.js'
+import { saveBall, nextEvent, playersFor } from './simulator.js'
 
 function getLeaderboard(db, matchId, userId) {
   const rows = db.prepare(`
@@ -43,8 +44,8 @@ export function registerMatchRoutes(app, db) {
   })
 
   app.get('/api/matches/:id', (req, res) => {
-    const matchId = Number(req.params.id)
-    const state = getMatchState(db, matchId)
+    const matchId = resolveMatchId(db, req.params.id)
+    const state = matchId ? getMatchState(db, matchId) : null
     if (!state) return res.status(404).json({ error: 'Match not found' })
 
     return res.json({
@@ -63,11 +64,28 @@ export function registerMatchRoutes(app, db) {
   })
 
   app.get('/api/matches/:id/leaderboard', (req, res) => {
-    const matchId = Number(req.params.id)
-    const match = db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId)
+    const matchId = resolveMatchId(db, req.params.id)
+    const match = matchId ? db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId) : null
     if (!match) return res.status(404).json({ error: 'Match not found' })
 
     const user = getUserFromRequest(req)
     return res.json(getLeaderboard(db, matchId, user?.sub))
+  })
+
+  app.get('/api/matches/:id/balls', (req, res) => {
+    const matchId = resolveMatchId(db, req.params.id)
+    if (!matchId) return res.status(404).json({ error: 'Match not found' })
+    return res.json({ balls: getBalls(db, matchId, req.query.since) })
+  })
+
+  app.post('/api/matches/:id/simulate', requireAdmin, (req, res) => {
+    const matchId = resolveMatchId(db, req.params.id)
+    if (!matchId) return res.status(404).json({ error: 'Match not found' })
+    const state = getMatchState(db, matchId)
+    const ball = saveBall(db, matchId, {
+      ...nextEvent(),
+      ...playersFor(state),
+    })
+    return res.status(201).json({ ball })
   })
 }
