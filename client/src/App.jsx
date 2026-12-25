@@ -51,11 +51,16 @@ function App() {
     setPage('match-centre')
     setActiveNav(target === 'match-centre' ? 'live' : target)
     window.setTimeout(() => {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-      if (target === 'leaderboard') {
-        document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth' })
+      const anchor = { leaderboard: 'leaderboard', predict: 'predict' }[target]
+      if (anchor) {
+        document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth' })
+      } else if (target === 'ask') {
+        document.querySelector('.ask-ai-button')?.click()
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' })
       }
-    }, 100)
+    }, 150)
   }
 
   return (
@@ -70,15 +75,34 @@ function App() {
 
       {page === 'home' ? (
         <Home onWatchLive={(matchId) => handleNavigate('match-centre', matchId)} />
-      ) : page === 'match-centre' ? (
+      ) : (
         <MatchCentre
           key={selectedMatchId}
           matchId={selectedMatchId}
+          user={user}
+          onLogin={() => setAuthOpen(true)}
           onBack={() => handleNavigate('matches')}
         />
-      ) : (
-        null
       )}
+
+      <nav className="bottom-nav" aria-label="Mobile navigation">
+        {[
+          ['home', 'Home'],
+          ['live', 'Live'],
+          ['predict', 'Predict'],
+          ['chat', 'Chat'],
+          ['ask', 'Ask AI'],
+        ].map(([target, label]) => (
+          <button
+            key={target}
+            type="button"
+            className={activeNav === target ? 'active' : ''}
+            onClick={() => handleNavigate(target === 'home' ? 'home' : target)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
 
       {authOpen && (
         <AuthModal onClose={() => setAuthOpen(false)} onAuth={handleAuth} />

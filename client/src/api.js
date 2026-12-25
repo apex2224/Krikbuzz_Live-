@@ -47,3 +47,21 @@ export function submitPrediction(matchId, prediction) {
 export function getLeaderboard(matchId) {
   return apiFetch(`/matches/${matchId}/leaderboard`)
 }
+
+export function getChat(matchId) {
+  return apiFetch(`/matches/${matchId}/chat`)
+}
+
+export function sendChat(matchId, text) {
+  return apiFetch(`/matches/${matchId}/chat`, {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  })
+}
+
+export function askAI(matchId, question) {
+  return apiFetch(`/matches/${matchId}/ask`, {
+    method: 'POST',
+    body: JSON.stringify({ question }),
+  })
+}

@@ -1,8 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
+import { getMatches } from '../api.js'
 
 function Header({ user, onLogin, onLogout, onNavigate, activeNav }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [liveCount, setLiveCount] = useState(null)
   const menuRef = useRef(null)
+
+  useEffect(() => {
+    let active = true
+    function loadLiveCount() {
+      getMatches()
+        .then((data) => {
+          if (active) {
+            setLiveCount(data.matches.filter((m) => m.status === 'live').length)
+          }
+        })
+        .catch(() => {})
+    }
+    loadLiveCount()
+    const timer = window.setInterval(loadLiveCount, 15000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [])
 
   useEffect(() => {
     function closeMenu(event) {
@@ -51,6 +69,14 @@ function Header({ user, onLogin, onLogout, onNavigate, activeNav }) {
         ))}
       </nav>
 
+      {liveCount !== null && (
+        <span className="header-live-pill">
+          <span className="dot" aria-hidden="true" />
+          {liveCount} Live
+        </span>
+      )}
+      <span className="auth-sep" aria-hidden="true" />
+
       {user ? (
         <div className="profile-wrap" ref={menuRef}>
           <button
@@ -85,18 +111,6 @@ function Header({ user, onLogin, onLogout, onNavigate, activeNav }) {
         </button>
       )}
 
-      <nav className="mobile-nav" aria-label="Mobile main navigation">
-        {navigation.map(([target, label]) => (
-          <button
-            type="button"
-            key={target}
-            className={activeNav === target ? 'active' : ''}
-            onClick={() => onNavigate(target)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
     </header>
   )
 }

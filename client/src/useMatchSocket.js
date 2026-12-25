@@ -15,6 +15,7 @@ function mergeBalls(current, incoming) {
 
 export function useMatchSocket(matchId, enabled = true) {
   const [ballState, setBallState] = useState({ matchId, balls: [] })
+  const [chatMessages, setChatMessages] = useState([])
   const [status, setStatus] = useState('connecting')
   const lastSequenceRef = useRef(storedSequence(matchId))
   const reconnectTimerRef = useRef(null)
@@ -44,6 +45,12 @@ export function useMatchSocket(matchId, enabled = true) {
 
       socket.addEventListener('message', (event) => {
         const message = JSON.parse(event.data)
+        if (message.type === 'chat') {
+          setChatMessages((current) => (
+            current.some((m) => m.id === message.id) ? current : [...current, message]
+          ))
+          return
+        }
         if (message.type !== 'ball' || message.seq <= lastSequenceRef.current) return
 
         lastSequenceRef.current = message.seq
@@ -79,6 +86,7 @@ export function useMatchSocket(matchId, enabled = true) {
 
   return {
     balls: ballState.matchId === matchId ? ballState.balls : [],
+    chatMessages,
     status,
   }
 }

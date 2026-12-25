@@ -83,12 +83,13 @@ function AuthModal({ onClose, onAuth }) {
         <button className="modal-close" type="button" aria-label="Close" onClick={onClose}>
           X
         </button>
-        <h2 id="auth-title">ENTER THE GAME</h2>
-        <p className="modal-copy">Your live cricket home.</p>
+        <h2 id="auth-title">Enter the game</h2>
+        <p className="modal-copy">Predict overs, chat with fans and climb the leaderboard.</p>
 
-        <button className="google-button" type="button">
+        <button className="google-button" type="button" disabled>
           Continue with Google
         </button>
+        <p className="google-note">Google sign-in coming soon — use email below for now.</p>
 
         <div className="auth-tabs" role="tablist">
           <button

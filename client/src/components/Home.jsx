@@ -2,11 +2,20 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { gsap } from 'gsap'
 import { getMatches } from '../api.js'
 
+// Approved preview stadium photos, one theme per live match.
 const stadiumImages = [
-  'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&w=900&q=80',
-  'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=900&q=80',
+  '/images/hero-mcg-night.jpg',
+  '/images/hero-dubai-night.jpg',
+  '/images/hero-lords-aerial.jpg',
+  '/images/hero-under-lights.jpg',
+  '/images/hero-mcg-dusk.jpg',
 ]
+
+const teamNames = {
+  IND: 'India', AUS: 'Australia', PAK: 'Pakistan', ENG: 'England',
+  NZ: 'New Zealand', SA: 'South Africa', SL: 'Sri Lanka',
+  AFG: 'Afghanistan', NED: 'Netherlands',
+}
 
 function Home({ onWatchLive }) {
   const [filter, setFilter] = useState('All')
@@ -129,171 +138,214 @@ function Home({ onWatchLive }) {
     return () => context.revert()
   }, [visibleMatches])
 
+  const liveCount = matches.filter((match) => match.status === 'live').length
+
   return (
     <main>
       <section className="hero-section">
         <div className="hero-overlay" />
-        <div className="hero-content">
-          <p className="eyebrow">THE GAME NEVER STOPS</p>
-          <h1>HAR BALL.<br />HAR FAN.<br /><span>LIVE.</span></h1>
-          <p className="hero-subline">
-            Every ball. Every roar. Every moment — live and in your hands.
-          </p>
-          <button
-            className="primary-button"
-            type="button"
-            disabled={!heroMatch || heroMatch.status !== 'live'}
-            onClick={() => onWatchLive(heroMatch.id)}
-          >
-            Watch Live Match
-          </button>
-        </div>
+        <div className="hero-inner">
+          <div className="hero-content">
+            <p className="hero-live-tag">
+              <span className="dot" aria-hidden="true" />
+              {matchesLoading ? 'Loading matches' : `${liveCount} matches live now · Pick yours`}
+            </p>
+            <h1>HAR BALL.<br />HAR FAN.<br /><span>LIVE.</span></h1>
+            <p className="hero-subline">
+              Pick a live match and only that match opens: ball-by-ball scores
+              with AI commentary, next-over predictions, a fan leaderboard
+              and live chat over the game.
+            </p>
+            <div className="hero-actions">
+              <button
+                className="primary-button"
+                type="button"
+                disabled={!heroMatch}
+                onClick={() => heroMatch && onWatchLive(heroMatch.id)}
+              >
+                Pick a live match
+              </button>
+              <button
+                className="ghost-button"
+                type="button"
+                onClick={() => document.getElementById('matches')?.scrollIntoView({ behavior: 'smooth' })}
+              >
+                All matches
+              </button>
+            </div>
+            <div className="hero-chips">
+              <div className="hero-chip"><strong>Every ball</strong><span>AI commentary</span></div>
+              <div className="hero-chip"><strong>10 pts</strong><span>Exact prediction</span></div>
+              <div className="hero-chip"><strong>Top 10</strong><span>Fan leaderboard</span></div>
+            </div>
+            {heroMatch && (
+              <p className="hero-photo-note">
+                Featured · <b>{heroMatch.name}</b> · {heroMatch.venue}
+              </p>
+            )}
+          </div>
 
-        <article className="live-score-card" ref={heroCardRef}>
-          <div className="live-card-top">
-            <span className="live-pill">LIVE</span>
-            <span>
-              {matchesLoading
-                ? 'Loading'
-                : matchError
-                  ? 'Unavailable'
-                  : heroMatch?.status || 'No live match'}
-              {heroScoreboard ? ` · ${heroScoreboard.overs} overs` : ''}
-            </span>
-          </div>
-          <div className="team-row">
-            <strong>{heroMatch?.battingTeam || '—'}</strong>
-            <span>VS</span>
-            <strong>{heroMatch?.bowlingTeam || '—'}</strong>
-          </div>
-          <div className="score-row">
-            <strong ref={scoreRef}>
-              {heroScoreboard?.runs || 0}/{heroScoreboard?.wickets || 0}
-            </strong>
-            <span>{heroScoreboard?.overs || '0.0'} overs</span>
-          </div>
-          <p>{heroMatch?.venue || 'Venue unavailable'}</p>
-        </article>
+          <article className="live-score-card" ref={heroCardRef} aria-label="Featured live match">
+            <div className="live-card-top">
+              <span className="live-pill"><span className="dot" aria-hidden="true" />Live</span>
+              <span>Featured</span>
+              <span>{heroScoreboard ? `${heroScoreboard.innings === 1 ? '1st' : '2nd'} innings` : 'Demo match'}</span>
+              <span className="demo">Demo</span>
+            </div>
+            {matchesLoading && <p className="match-state">Loading live score...</p>}
+            {!matchesLoading && matchError && <p className="match-state" role="alert">{matchError}</p>}
+            {!matchesLoading && !matchError && !heroMatch && (
+              <p className="match-state">No live match right now.</p>
+            )}
+            {heroMatch && heroScoreboard && (
+              <>
+                <div className="team-line">
+                  <span className="team-badge">{heroMatch.battingTeam}</span>
+                  <span className="team-name">{teamNames[heroMatch.battingTeam] || heroMatch.battingTeam}</span>
+                  <span className="big-score" ref={scoreRef}>
+                    {heroScoreboard.runs}<span className="wkts">/{heroScoreboard.wickets}</span>
+                  </span>
+                </div>
+                <div className="team-line">
+                  <span className="team-badge away">{heroMatch.bowlingTeam}</span>
+                  <span className="team-name dim">{teamNames[heroMatch.bowlingTeam] || heroMatch.bowlingTeam}</span>
+                  <span className="yet-to-bat">yet to bat</span>
+                </div>
+                <div className="live-card-meta">
+                  <span><b>{heroScoreboard.overs}</b> overs</span>
+                  <span>CRR <b>{heroScoreboard.runRate}</b></span>
+                  <span>{heroMatch.venue}</span>
+                </div>
+                <button
+                  className="primary-button watch-btn"
+                  type="button"
+                  onClick={() => onWatchLive(heroMatch.id)}
+                >
+                  Watch {heroMatch.name} live →
+                </button>
+              </>
+            )}
+          </article>
+        </div>
       </section>
 
       <section className="matches-section section-pad" id="matches">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">MATCHES</p>
-            <h2>FOLLOW THE ACTION</h2>
+        <div className="section-inner">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Matches</p>
+              <h2>Follow the action</h2>
+            </div>
+            <div className="filter-tabs" aria-label="Filter matches">
+              {['All', 'Live', 'Upcoming', 'Results'].map((tab) => (
+                <button
+                  type="button"
+                  key={tab}
+                  className={filter === tab ? 'active' : ''}
+                  aria-pressed={filter === tab}
+                  onClick={() => setFilter(tab)}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="filter-tabs" aria-label="Filter matches">
-            {['All', 'Live', 'Upcoming', 'Results'].map((tab) => (
+
+          <div className="match-grid" ref={matchGridRef}>
+            {matchesLoading && <p className="match-state">Loading matches...</p>}
+            {!matchesLoading && matchError && <p className="match-state" role="alert">{matchError}</p>}
+            {!matchesLoading && !matchError && visibleMatches.length === 0 && (
+              <p className="match-state">No {filter.toLowerCase()} matches right now.</p>
+            )}
+            {visibleMatches.map((match, index) => (
               <button
                 type="button"
-                key={tab}
-                className={filter === tab ? 'active' : ''}
-                onClick={() => setFilter(tab)}
+                className="match-card"
+                key={match.id}
+                onClick={() => onWatchLive(match.id)}
+                aria-label={`Open ${match.name}, ${match.status}`}
               >
-                {tab}
+                <span
+                  className="stadium-strip"
+                  style={{ display: 'block', backgroundImage: `url(${stadiumImages[index % stadiumImages.length]})` }}
+                >
+                  <span className={`status-badge ${match.status.toLowerCase()}`}>
+                    {match.status === 'live' && <span className="dot" aria-hidden="true" />}
+                    {match.status}
+                  </span>
+                  <span className="venue-tag">{match.venue}</span>
+                </span>
+                <span className="match-card-body" style={{ display: 'block' }}>
+                  <h3>{match.name}</h3>
+                  {match.status === 'live' ? (
+                    <span className="match-card-score">
+                      <strong>{match.scoreboard.runs}<span className="wkts">/{match.scoreboard.wickets}</span></strong>
+                      <span>{match.scoreboard.overs} overs · CRR {match.scoreboard.runRate}</span>
+                    </span>
+                  ) : (
+                    <span className="match-card-score">
+                      <strong>{match.status === 'upcoming' ? 'Upcoming' : 'Result'}</strong>
+                    </span>
+                  )}
+                  <p>{teamNames[match.battingTeam] || match.battingTeam} vs {teamNames[match.bowlingTeam] || match.bowlingTeam}</p>
+                  <span className="card-cta">
+                    {match.status === 'live' ? 'Watch live →' : 'View match →'}
+                  </span>
+                </span>
               </button>
             ))}
           </div>
         </div>
-
-        <div className="match-grid" ref={matchGridRef}>
-          {matchesLoading && <p className="match-state">Loading matches...</p>}
-          {!matchesLoading && matchError && <p className="match-state" role="alert">{matchError}</p>}
-          {!matchesLoading && !matchError && visibleMatches.length === 0 && (
-            <p className="match-state">No matches available.</p>
-          )}
-          {visibleMatches.map((match, index) => (
-            <article
-              className="match-card"
-              key={match.id}
-              role="button"
-              tabIndex="0"
-              onClick={() => onWatchLive(match.id)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  onWatchLive(match.id)
-                }
-              }}
-            >
-              <div
-                className="stadium-strip"
-                style={{ backgroundImage: `url(${stadiumImages[index % stadiumImages.length]})` }}
-              >
-                <span className={`status-badge ${match.status.toLowerCase()}`}>
-                  {match.status}
-                </span>
-              </div>
-              <div className="match-card-body">
-                <h3>{match.name}</h3>
-                {match.status === 'live' ? (
-                  <>
-                    <strong>{match.scoreboard.runs}/{match.scoreboard.wickets}</strong>
-                    <span>{match.scoreboard.overs} overs</span>
-                  </>
-                ) : (
-                  <strong>{match.status === 'upcoming' ? 'Upcoming' : 'Result'}</strong>
-                )}
-                <p>{match.venue}</p>
-              </div>
-            </article>
-          ))}
-        </div>
       </section>
 
       <section className="features-section section-pad">
-        <p className="eyebrow">MORE THAN SCORES</p>
-        <h2>BUILT FOR THE FAN</h2>
-        <div className="feature-grid">
-          {[
-            ['01', 'BALL BY BALL', 'Every delivery, wicket and turning point as it happens.'],
-            ['02', 'PREDICT & CLIMB', 'Back your instinct and rise up the fan leaderboard.'],
-            ['03', 'FAN CHAT', 'Talk cricket with fans from every corner of the game.'],
-            ['04', 'ASK AI', 'Get instant match insights, stats and answers.'],
-          ].map(([number, title, copy]) => (
-            <article className="feature-card" key={title}>
-              <span>{number}</span>
-              <h3>{title}</h3>
-              <p>{copy}</p>
-            </article>
-          ))}
+        <div className="section-inner">
+          <p className="eyebrow">More than scores</p>
+          <h2>Built for the fan</h2>
+          <div className="feature-grid">
+            {[
+              ['01', 'Ball by ball', 'Every delivery, wicket and turning point as it happens, with AI commentary on each ball.'],
+              ['02', 'Predict & climb', 'Call the next over before it starts. Exact bucket earns 10 points, close earns 3.'],
+              ['03', 'Fan chat', 'Talk cricket with fans live, in a glass chat that floats over the scoreboard.'],
+              ['04', 'Ask AI', 'Ask about the score, top scorer or run rate. Answers come only from this match data.'],
+            ].map(([number, title, copy]) => (
+              <article className="feature-card" key={title}>
+                <span>{number}</span>
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
       <section className="how-section section-pad">
-        <p className="eyebrow">HOW IT WORKS</p>
-        <h2>THREE STEPS. ONE GAME.</h2>
-        <div className="steps-grid">
-          {[
-            ['01', 'CHOOSE YOUR MATCH', 'Pick a live fixture or check what is coming next.'],
-            ['02', 'JOIN THE ACTION', 'Follow scores, predictions and fan conversations.'],
-            ['03', 'OWN THE MOMENT', 'Climb the leaderboard and make every ball count.'],
-          ].map(([number, title, copy]) => (
-            <article key={title}>
-              <span>{number}</span>
-              <h3>{title}</h3>
-              <p>{copy}</p>
-            </article>
-          ))}
+        <div className="section-inner">
+          <p className="eyebrow">How it works</p>
+          <h2>Three steps. One game.</h2>
+          <div className="steps-grid">
+            {[
+              ['01', 'Choose your match', 'Pick a live fixture. Only that match opens in the live centre.'],
+              ['02', 'Join the action', 'Follow every ball, predict the next over and chat with fans.'],
+              ['03', 'Own the moment', 'Climb the leaderboard and make every ball count.'],
+            ].map(([number, title, copy]) => (
+              <article key={title}>
+                <span>{number}</span>
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
 
       <footer>
-        <button className="brand footer-brand" type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          <span className="brand-k">KRIK</span>
-          <span className="brand-buzz">BUZZ</span>
+        <button className="brand" type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+          KRIK<span className="brand-buzz">BUZZ</span>
         </button>
         <p>Cricket, live for every fan.</p>
-        <small>© 2026 Krikbuzz Live</small>
+        <small>© 2026 Krikbuzz Live · Demo simulator matches, ball every 3 seconds</small>
       </footer>
-
-      <nav className="bottom-nav" aria-label="Mobile navigation">
-        <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Home</button>
-        <button type="button" onClick={() => onWatchLive(1)}>Live</button>
-        <button type="button" onClick={() => onWatchLive(1)}>Predict</button>
-        <button type="button" onClick={() => onWatchLive(1)}>Chat</button>
-        <button type="button" onClick={() => onWatchLive(1)}>Ask</button>
-      </nav>
     </main>
   )
 }
