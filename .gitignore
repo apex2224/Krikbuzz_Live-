@@ -26,7 +26,6 @@ dist-ssr
 node_modules
 dist
 .env
-.env.example
 .db
 .db-wal 
 .db-shm
