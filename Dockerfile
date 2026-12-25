@@ -9,7 +9,7 @@ RUN apt-get update -qq && apt-get install --no-install-recommends -y build-essen
 COPY package-lock.json package.json ./
 RUN npm ci --include=dev
 COPY . .
-RUN npm --prefix client install && npm --prefix client run build
+RUN npm --prefix client install --include=dev && npm --prefix client run build
 RUN npm prune --omit=dev
 FROM base
 COPY --from=build /app /app
